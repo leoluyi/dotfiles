@@ -129,7 +129,7 @@ terminal-notifier
 the_silver_searcher
 tig
 timg
-tldr
+tlrc
 tmux
 tree
 tty-clock

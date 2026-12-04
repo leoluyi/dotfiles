@@ -179,7 +179,7 @@ brew_install_cli() {
     ssh-copy-id \
     terminal-notifier \
     tig        `# visual tool for Git` \
-    tldr \
+    tlrc \
     tmux \
     tree \
     vim \
