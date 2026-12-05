@@ -138,6 +138,10 @@ install_plugin diagram-design diagram-design cathrynlavery/diagram-design
 echo "Installing Codex MCP servers..."
 install_mcp_server playwright npx -y @playwright/mcp@latest
 
+echo "Installing Playwright CLI skill..."
+run npm install -g @playwright/cli@latest
+run playwright-cli install --skills=agents --global
+
 if [[ ${#FAILURES[@]} -gt 0 ]]; then
   echo ""
   echo "WARNING: ${#FAILURES[@]} command(s) failed:"
