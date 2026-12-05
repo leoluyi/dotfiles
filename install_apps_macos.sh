@@ -207,17 +207,6 @@ brew_install_cli() {
 }
 
 
-install_alacritty_theme_switch () {
-  # ats < https://www.npmjs.com/package/alacritty-theme-switch/v/1.1.11 >
-  echo "$(tput setaf 2)###### Install alacritty-theme-switch ######$(tput sgr 0)"
-  if command -v npm >/dev/null && command -v alacritty >/dev/null; then
-    npm install -g alacritty-theme-switch >/dev/null
-  else
-    echo "(Skip) Either npm or alacritty hasn't been installed."
-  fi
-}
-
-
 post_install_config() {
   echo "$(tput setaf 2)###### Post-install Config ######$(tput sgr 0)"
   command -v yabai && yabai --start-service
@@ -238,14 +227,12 @@ install_homebrew
 command -v brew >/dev/null && brew bundle install --no-upgrade --file="${_SCRIPT_DIR}"/homebrew/Brewfile
 # command -v brew >/dev/null && xargs brew install < "${_SCRIPT_DIR}"/homebrew/leaves.txt
 
-install_alacritty_theme_switch
 post_install_config
 
 unset \
   install_xcodecli \
   install_rosetta \
   install_homebrew \
-  install_alacritty_theme_switch \
   post_install_config \
   &>/dev/null
 
