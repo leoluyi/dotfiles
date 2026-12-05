@@ -115,18 +115,6 @@ install_plugin() {
   run codex plugin add "$plugin_id"
 }
 
-install_mcp_server() {
-  local name="$1"
-  shift
-
-  if codex mcp list 2>/dev/null | awk -v server="$name" '$1 == server { found = 1 } END { exit !found }'; then
-    echo "Codex MCP server already configured: $name"
-    return 0
-  fi
-
-  run codex mcp add "$name" -- "$@"
-}
-
 echo "Installing Codex plugins..."
 
 install_plugin context7 context7-marketplace upstash/context7
@@ -136,11 +124,11 @@ install_plugin ponytail ponytail DietrichGebert/ponytail
 install_plugin diagram-design diagram-design cathrynlavery/diagram-design
 
 echo "Installing Codex MCP servers..."
-install_mcp_server playwright npx -y @playwright/mcp@latest
-
-echo "Installing Playwright CLI skill..."
-run npm install -g @playwright/cli@latest
-run playwright-cli install --skills=agents --global
+if codex mcp list 2>/dev/null | awk '$1 == "playwright" { found = 1 } END { exit !found }'; then
+  echo "Codex MCP server already configured: playwright"
+else
+  run codex mcp add playwright -- npx -y @playwright/mcp@latest
+fi
 
 if [[ ${#FAILURES[@]} -gt 0 ]]; then
   echo ""

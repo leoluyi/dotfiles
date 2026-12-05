@@ -48,7 +48,10 @@ npx skills@latest add anthropics/skills -g -y -s theme-factory
 npx skills@latest add JuliusBrussee/caveman -g -a codex -y
 npx skills@latest add sunbigfly/ppt-agent-skills -g -y
 npx skills update -g -y
-run npx @playwright/cli install --skills
+
+# Playwright CLI + shared skill (~/.agents/skills); per-agent MCP setup lives in install-{claude,codex}-plugins.sh
+run npm install -g @playwright/cli@latest
+run playwright-cli install --skills=agents --global
 
 # Claude-style SessionStart hooks do not all emit the single JSON object Codex
 # expects. Patch the installed Codex copies after plugin updates.
