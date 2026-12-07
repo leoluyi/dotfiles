@@ -110,7 +110,8 @@
     "to-prd": "off",
     "write-a-skill": "off",
     "tdd": "off",
-    "resolving-merge-conflicts": "off"
+    "resolving-merge-conflicts": "off",
+    "dx:handoff": "off"
   },
   "statusLine": {
     "type": "command",
