@@ -8,6 +8,14 @@
   "env": {
     "ENABLE_TOOL_SEARCH": "true"
   },
+  "permissions": {
+    "allow": [
+      "Bash(git diff:*)",
+      "Bash(git status:*)",
+      "Bash(rg:*)",
+      "Edit(.claude/agents/**)"
+    ]
+  },
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
     "security-guidance@claude-plugins-official": true,
