@@ -51,7 +51,7 @@ if [ "$fail" -ne 0 ]; then
 fi
 
 # core.hooksPath disables .git/hooks, so chain to the repo's own pre-push hook.
-local_hook="$(git rev-parse --git-dir)/hooks/pre-push"
+local_hook="$(git rev-parse --git-common-dir)/hooks/pre-push"
 if [ -x "$local_hook" ]; then
   exec "$local_hook" "$@" <<<"$input"
 fi

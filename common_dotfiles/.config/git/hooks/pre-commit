@@ -13,7 +13,7 @@ else
 fi
 
 # core.hooksPath disables .git/hooks, so chain to the repo's own pre-commit hook.
-local_hook="$(git rev-parse --git-dir)/hooks/pre-commit"
+local_hook="$(git rev-parse --git-common-dir)/hooks/pre-commit"
 if [ -x "$local_hook" ]; then
   exec "$local_hook" "$@"
 fi

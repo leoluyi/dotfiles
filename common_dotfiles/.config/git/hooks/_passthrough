@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+# Global core.hooksPath disables .git/hooks; this runs the repo's own hook of the same name.
+# Each hook name in this directory is a symlink to this script.
+# shortcut: reference-transaction has no symlink because git spawns it on every ref update; add one if a repo needs it.
+local_hook="$(git rev-parse --git-common-dir)/hooks/$(basename "$0")"
+if [ -x "$local_hook" ]; then
+  exec "$local_hook" "$@"
+fi
+exit 0
