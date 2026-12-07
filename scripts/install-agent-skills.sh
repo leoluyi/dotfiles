@@ -9,8 +9,11 @@ FAILURES=()
 
 run() {
   echo "+ $*"
-  if ! "$@"; then
-    FAILURES+=("$*")
+  "$@"
+  local rc=$?
+  if [[ $rc -ne 0 ]]; then
+    echo "  ! exit $rc: $*" >&2
+    FAILURES+=("$* (exit $rc)")
   fi
 }
 
