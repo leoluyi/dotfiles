@@ -55,6 +55,8 @@ npx skills update -g -y
 # Playwright CLI + shared skill (~/.agents/skills); per-agent MCP setup lives in install-{claude,codex}-plugins.sh
 run npm install -g @playwright/cli@latest
 run playwright-cli install --skills=agents --global
+# Prewarm browsers for `npx playwright test --ui`; only matches projects on latest Playwright
+run npx -y playwright@latest install chromium
 
 # Claude-style SessionStart hooks do not all emit the single JSON object Codex
 # expects. Patch the installed Codex copies after plugin updates.
