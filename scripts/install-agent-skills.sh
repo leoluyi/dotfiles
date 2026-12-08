@@ -54,7 +54,14 @@ npx skills update -g -y
 
 # Playwright CLI + shared skill (~/.agents/skills); per-agent MCP setup lives in install-{claude,codex}-plugins.sh
 run npm install -g @playwright/cli@latest
-run playwright-cli install --skills=agents --global
+# `install` also initializes cwd as a workspace (.playwright/, .claude/skills/); run it in a throwaway dir
+if pw_tmp="$(mktemp -d)" && pushd "$pw_tmp" >/dev/null; then
+  run playwright-cli install --skills=agents --global
+  popd >/dev/null || true
+  rm -rf "$pw_tmp"
+else
+  FAILURES+=("playwright-cli install --skills=agents --global (no temp dir)")
+fi
 # Prewarm browsers for `npx playwright test --ui`; only matches projects on latest Playwright
 run npx -y playwright@latest install chromium
 
@@ -66,7 +73,7 @@ run "${_SCRIPT_DIR}/fix-codex-session-start-hooks.sh"
 # --- ykdojo/claude-code-tips quick setup (Tip 45) ---
 # Installs cc-safe, configures MCP lazy-load, permissions, attribution, etc.
 # Default skips: 3 (status-line), 4 (auto-updates), 9 (aliases), 10 (fork-shortcut)
-read -p "Run ykdojo/claude-code-tips setup script? [y/N]: " run_tips_setup
+read -r -p "Run ykdojo/claude-code-tips setup script? [y/N]: " run_tips_setup
 if [[ "$run_tips_setup" =~ ^[Yy]$ ]]; then
   echo "Running setup with skip: 3 4 8 9 10..."
   if ! echo "1 2 3 8 9 10" | bash <(curl -s https://raw.githubusercontent.com/ykdojo/claude-code-tips/main/scripts/setup.sh); then

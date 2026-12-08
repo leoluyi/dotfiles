@@ -30,10 +30,11 @@ tmp="$(mktemp "${claude_dir}/settings.json.tmp.XXXXXX")"
 trap 'rm -f "${tmp}"' EXIT
 
 if [[ -f "${target}" ]]; then
-  # `*` replaces arrays, so union permissions.allow to keep machine-local rules.
+  # Template only fills missing keys; machine-local values win (.[0] = target, .[1] = template).
+  # `*` replaces arrays, so union permissions.allow to keep both sides' rules.
   jq -S -s '
     ((.[0].permissions.allow // []) + (.[1].permissions.allow // []) | unique) as $allow
-    | .[0] * .[1]
+    | .[1] * .[0]
     | if $allow == [] then . else .permissions.allow = $allow end
   ' "${target}" "${template}" >"${tmp}"
 else

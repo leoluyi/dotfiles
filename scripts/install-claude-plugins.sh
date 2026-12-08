@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Claude Code plugin marketplace + plugin installation.
+# Claude Code plugin marketplace + plugin installation and update.
 
 set -uo pipefail
 
@@ -38,12 +38,32 @@ run claude plugin marketplace add cathrynlavery/diagram-design
 run claude plugin marketplace add typesafe-ai/skills
 # run claude plugin marketplace add affaan-m/everything-claude-code  # ECC uninstalled 2026-08-11
 
-# Install and enable plugins
-# run claude plugin install ecc@everything-claude-code  # uninstalled 2026-08-11
-run claude plugin install superpowers@claude-plugins-official
-run claude plugin install security-guidance@claude-plugins-official
-run claude plugin install document-skills@anthropic-agent-skills
+# Refresh every marketplace catalog so `plugin update` sees the latest versions
+run claude plugin marketplace update
 
+# Install (no-op when present) then update to latest; updates apply on next Claude Code restart
+# ecc@everything-claude-code uninstalled 2026-08-11
+plugins=(
+  superpowers@claude-plugins-official
+  security-guidance@claude-plugins-official
+  document-skills@anthropic-agent-skills
+  engineering@knowledge-work-plugins
+  claude-hud@claude-hud
+  andrej-karpathy-skills@karpathy-skills
+  caveman@caveman
+  codex@openai-codex
+  ponytail@ponytail
+  dev-workflow@yvictor-skills
+  context7@context7-marketplace
+  diagram-design@diagram-design
+  typesafe@typesafe-ai
+)
+for plugin in "${plugins[@]}"; do
+  run claude plugin install "$plugin"
+  run claude plugin update "$plugin"
+done
+
+# After install/update: a fresh superpowers version ships its SessionStart hook again
 for hj in ~/.claude/plugins/cache/claude-plugins-official/superpowers/*/hooks/hooks.json; do
   [ -f "$hj" ] || continue
   if command -v jq >/dev/null 2>&1; then
@@ -54,18 +74,15 @@ for hj in ~/.claude/plugins/cache/claude-plugins-official/superpowers/*/hooks/ho
   echo "+ neutralized superpowers SessionStart hook: $hj"
 done
 
-run claude plugin install engineering@knowledge-work-plugins
-run claude plugin install claude-hud@claude-hud
-run claude plugin install andrej-karpathy-skills@karpathy-skills
-run claude plugin install caveman@caveman
-run claude plugin install codex@openai-codex
-run claude plugin install ponytail@ponytail
-run claude plugin install dev-workflow@yvictor-skills
-run claude plugin install context7@context7-marketplace
-run claude plugin install diagram-design@diagram-design
-run claude plugin install typesafe@typesafe-ai
 claude mcp get playwright &>/dev/null || run claude mcp add -s user playwright npx @playwright/mcp@latest
-run playwright-cli install --skills --global
+# `install` also initializes cwd as a workspace (.playwright/, .claude/skills/); run it in a throwaway dir
+if pw_tmp="$(mktemp -d)" && pushd "$pw_tmp" >/dev/null; then
+  run playwright-cli install --skills --global
+  popd >/dev/null || true
+  rm -rf "$pw_tmp"
+else
+  FAILURES+=("playwright-cli install --skills --global (no temp dir)")
+fi
 run "${script_dir}/install-claude-settings.sh"
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
