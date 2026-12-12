@@ -156,11 +156,13 @@ if [ "$compact_threshold" -gt 0 ] 2>/dev/null; then
     thr_pct=$(( current * 100 / compact_threshold ))
 fi
 
-effort="default"
+# stdin carries the live level (per-model, /effort, env); settings.json is only a fallback
+effort=$(echo "$input" | jq -r '(.effort | if type=="object" then .level else . end) // empty' 2>/dev/null)
 settings_path="$HOME/.claude/settings.json"
-if [ -f "$settings_path" ]; then
-    effort=$(jq -r '.effortLevel // "default"' "$settings_path" 2>/dev/null)
+if [ -z "$effort" ] && [ -f "$settings_path" ]; then
+    effort=$(jq -r '.effortLevel // empty' "$settings_path" 2>/dev/null)
 fi
+[ -z "$effort" ] && effort="default"
 
 # ── LINE 1: Model │ Context % │ Directory (branch) │ Session │ Effort ──
 cwd=$(echo "$input" | jq -r '.cwd // ""')
