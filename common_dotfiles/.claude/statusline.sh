@@ -127,7 +127,7 @@ fi
 # ── Strategic-compact threshold % ───────────────────────
 # Mirrors ECC suggest-compact's context signal (scripts/lib/transcript-context.js):
 # it suggests /compact once context tokens cross a window-scaled threshold, so the
-# statusline shows the same number the hook warns against — not the raw window %.
+# statusline shows the same number the hook warns against - not the raw window %.
 #   threshold = COMPACT_CONTEXT_THRESHOLD  (>0 wins, =0 disables the indicator)
 #            else  window >= 1M ? 250k : 160k
 #   window    = ECC_CONTEXT_WINDOW_TOKENS / CLAUDE_CODE_AUTO_COMPACT_WINDOW override,
@@ -156,13 +156,12 @@ if [ "$compact_threshold" -gt 0 ] 2>/dev/null; then
     thr_pct=$(( current * 100 / compact_threshold ))
 fi
 
-# stdin carries the live level (per-model, /effort, env); settings.json is only a fallback
-effort=$(echo "$input" | jq -r '(.effort | if type=="object" then .level else . end) // empty' 2>/dev/null)
+effort=$(echo "$input" | jq -r '.effort.level // .effort // empty' 2>/dev/null)
+[ -z "$effort" ] && effort="$CLAUDE_EFFORT"
 settings_path="$HOME/.claude/settings.json"
 if [ -z "$effort" ] && [ -f "$settings_path" ]; then
-    effort=$(jq -r '.effortLevel // empty' "$settings_path" 2>/dev/null)
+    effort=$(jq -r '.effortLevel // "default"' "$settings_path" 2>/dev/null)
 fi
-[ -z "$effort" ] && effort="default"
 
 # ── LINE 1: Model │ Context % │ Directory (branch) │ Session │ Effort ──
 cwd=$(echo "$input" | jq -r '.cwd // ""')
@@ -231,7 +230,7 @@ if [ -n "$session_duration" ]; then
 fi
 line1+="${sep}"
 case "$effort" in
-    high)   line1+="${magenta}● ${effort}${reset}" ;;
+    max|xhigh|high) line1+="${magenta}● ${effort}${reset}" ;;
     medium) line1+="${dim}◑ ${effort}${reset}" ;;
     low)    line1+="${dim}◔ ${effort}${reset}" ;;
     *)      line1+="${dim}◑ ${effort}${reset}" ;;
@@ -245,32 +244,39 @@ seven_day_pct=""
 seven_day_reset_epoch=""
 
 stdin_five_pct=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
+stdin_seven_pct=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty')
 if [ -n "$stdin_five_pct" ]; then
     has_stdin_rates=true
     five_hour_pct=$(printf "%.0f" "$stdin_five_pct")
     five_hour_reset_epoch=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
-    seven_day_pct=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty' | awk '{printf "%.0f", $1}')
+fi
+if [ -n "$stdin_seven_pct" ]; then
+    has_stdin_rates=true
+    seven_day_pct=$(printf "%.0f" "$stdin_seven_pct")
     seven_day_reset_epoch=$(echo "$input" | jq -r '.rate_limits.seven_day.resets_at // empty')
 fi
 
 # ── Fallback: API call (cached) ────────────────────────
-cache_file="/tmp/claude/statusline-usage-cache.json"
+account_id=$(jq -r '.oauthAccount.accountUuid // "default"' "$HOME/.claude.json" 2>/dev/null)
+[ -z "$account_id" ] && account_id="default"
+cache_file="/tmp/claude/statusline-usage-cache-${account_id}.json"
+attempt_file="/tmp/claude/statusline-usage-attempt-${account_id}"
 cache_max_age=60
 mkdir -p /tmp/claude
 
 usage_data=""
 extra_enabled="false"
 
-if ! $has_stdin_rates; then
+if true; then
     needs_refresh=true
 
-    if [ -f "$cache_file" ]; then
-        cache_mtime=$(stat -c %Y "$cache_file" 2>/dev/null || stat -f %m "$cache_file" 2>/dev/null)
+    if [ -f "$attempt_file" ]; then
+        attempt_mtime=$(stat -c %Y "$attempt_file" 2>/dev/null || stat -f %m "$attempt_file" 2>/dev/null)
         now=$(date +%s)
-        cache_age=$(( now - cache_mtime ))
-        if [ "$cache_age" -lt "$cache_max_age" ]; then
+        attempt_age=$(( now - attempt_mtime ))
+        if [ "$attempt_age" -lt "$cache_max_age" ]; then
             needs_refresh=false
-            usage_data=$(cat "$cache_file" 2>/dev/null)
+            [ -f "$cache_file" ] && usage_data=$(cat "$cache_file" 2>/dev/null)
         fi
     fi
 
@@ -300,6 +306,7 @@ if ! $has_stdin_rates; then
         fi
 
         if [ -n "$token" ] && [ "$token" != "null" ]; then
+            touch "$attempt_file"
             response=$(curl -s --max-time 5 \
                 -H "Accept: application/json" \
                 -H "Content-Type: application/json" \
@@ -307,7 +314,7 @@ if ! $has_stdin_rates; then
                 -H "anthropic-beta: oauth-2025-04-20" \
                 -H "User-Agent: claude-code/2.1.34" \
                 "https://api.anthropic.com/api/oauth/usage" 2>/dev/null)
-            if [ -n "$response" ] && echo "$response" | jq -e '.five_hour' >/dev/null 2>&1; then
+            if [ -n "$response" ] && echo "$response" | jq -e 'has("five_hour") or has("seven_day")' >/dev/null 2>&1; then
                 usage_data="$response"
                 echo "$response" > "$cache_file"
             fi
@@ -317,22 +324,16 @@ if ! $has_stdin_rates; then
         fi
     fi
 
-    if [ -n "$usage_data" ] && echo "$usage_data" | jq -e . >/dev/null 2>&1; then
+    if ! $has_stdin_rates && [ -n "$usage_data" ] && echo "$usage_data" | jq -e . >/dev/null 2>&1; then
         five_hour_pct=$(echo "$usage_data" | jq -r '.five_hour.utilization // 0' | awk '{printf "%.0f", $1}')
         five_hour_reset_iso=$(echo "$usage_data" | jq -r '.five_hour.resets_at // empty')
         five_hour_reset_epoch=$(iso_to_epoch "$five_hour_reset_iso")
         seven_day_pct=$(echo "$usage_data" | jq -r '.seven_day.utilization // 0' | awk '{printf "%.0f", $1}')
         seven_day_reset_iso=$(echo "$usage_data" | jq -r '.seven_day.resets_at // empty')
         seven_day_reset_epoch=$(iso_to_epoch "$seven_day_reset_iso")
-
-        extra_enabled=$(echo "$usage_data" | jq -r '.extra_usage.is_enabled // false')
     fi
-else
-    if [ -f "$cache_file" ]; then
-        usage_data=$(cat "$cache_file" 2>/dev/null)
-        if [ -n "$usage_data" ] && echo "$usage_data" | jq -e . >/dev/null 2>&1; then
-            extra_enabled=$(echo "$usage_data" | jq -r '.extra_usage.is_enabled // false')
-        fi
+    if [ -n "$usage_data" ] && echo "$usage_data" | jq -e . >/dev/null 2>&1; then
+        extra_enabled=$(echo "$usage_data" | jq -r '.extra_usage.is_enabled // false')
     fi
 fi
 
