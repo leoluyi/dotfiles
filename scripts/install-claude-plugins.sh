@@ -84,6 +84,7 @@ else
   FAILURES+=("playwright-cli install --skills --global (no temp dir)")
 fi
 run "${script_dir}/install-claude-settings.sh"
+run "${script_dir}/sync-claude-statusline.sh"
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   if [[ ${#FAILURES[@]} -gt 0 ]]; then

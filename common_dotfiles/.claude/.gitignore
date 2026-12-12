@@ -6,6 +6,7 @@
 !CLAUDE.md
 !settings.template.json
 !statusline.sh
+!statusline.upstream
 
 # ...and these vendored subdirectories (whitelist dir, then file)
 !commands/
