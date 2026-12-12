@@ -12,6 +12,27 @@ else
   echo "pre-commit: gitleaks not installed, secret scan skipped" >&2
 fi
 
+# Same word list as pre-push; commit messages are only checked at push.
+patterns_file="${GIT_SENSITIVE_PATTERNS:-$HOME/.config/git-sensitive-patterns}"
+pattern=""
+[ -r "$patterns_file" ] && pattern=$(grep -Ev '^[[:space:]]*(#|$)' "$patterns_file" | paste -sd'|' -)
+if [ -n "$pattern" ]; then
+  # rg exits 2 on a bad regex or 127 if missing; without this the scans below would pass silently.
+  rg -q -e "$pattern" </dev/null; [ $? -gt 1 ] && { echo "pre-commit: invalid pattern in $patterns_file or rg missing" >&2; exit 1; }
+  fail=0
+  if git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR | rg -i -e "$pattern"; then
+    echo "pre-commit: staged file name matches sensitive pattern" >&2
+    fail=1
+  fi
+  if git diff --cached --format= -U0 | rg '^\+' | rg -i -e "$pattern"; then
+    echo "pre-commit: staged content matches sensitive pattern" >&2
+    fail=1
+  fi
+  [ "$fail" -ne 0 ] && { echo "pre-commit: commit aborted (override: git commit --no-verify)" >&2; exit 1; }
+else
+  echo "pre-commit: no patterns in $patterns_file, word scan skipped" >&2
+fi
+
 # core.hooksPath disables .git/hooks, so chain to the repo's own pre-commit hook.
 local_hook="$(git rev-parse --git-common-dir)/hooks/pre-commit"
 if [ -x "$local_hook" ]; then
