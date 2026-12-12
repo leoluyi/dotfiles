@@ -32,10 +32,13 @@ trap 'rm -f "${tmp}"' EXIT
 if [[ -f "${target}" ]]; then
   # Template only fills missing keys; machine-local values win (.[0] = target, .[1] = template).
   # `*` replaces arrays, so union permissions.allow to keep both sides' rules.
+  # Exception: template wins per key in skillOverrides, so toggling a skill there reaches every machine.
   jq -S -s '
     ((.[0].permissions.allow // []) + (.[1].permissions.allow // []) | unique) as $allow
+    | .[1].skillOverrides as $tpl_skills
     | .[1] * .[0]
     | if $allow == [] then . else .permissions.allow = $allow end
+    | if $tpl_skills == null then . else .skillOverrides = ((.skillOverrides // {}) * $tpl_skills) end
   ' "${target}" "${template}" >"${tmp}"
 else
   jq -S . "${template}" >"${tmp}"
