@@ -23,6 +23,8 @@ brew "aichat"
 brew "aria2"
 # Record and share terminal sessions
 brew "asciinema"
+# CLI tool to start VMs with libkrun
+brew "krunkit"
 # Tool for managing OCI containers and pods
 brew "podman"
 # To build and run Airflow DAGs locally and interact with the Astronomer API
@@ -313,6 +315,8 @@ brew "ssh-copy-id"
 brew "starship"
 # Organize software neatly under a single directory tree (e.g. /usr/local)
 brew "stow"
+# Interactive TUI for Homebrew
+brew "taproom"
 # Tool Command Language
 brew "tcl-tk"
 # Send macOS User Notifications from the command-line
@@ -365,8 +369,6 @@ brew "carlocab/personal/unrar"
 brew "eddieantonio/eddieantonio/imgcat"
 # FlyteCtl is a command line tool to interact with a Flyte cluster.
 brew "flyteorg/tap/flytectl"
-# Interactive TUI for Homebrew
-brew "gromgit/brewtils/taproom"
 # Read-write NTFS driver for FUSE
 brew "gromgit/fuse/ntfs-3g-mac"
 # Oracle Instant Client Basic Lite x64
@@ -397,8 +399,6 @@ cask "apparency"
 cask "appcleaner"
 # Chromium based browser
 cask "arc"
-# Desktop password and login vault
-cask "bitwarden"
 # Virtual Audio Driver
 cask "blackhole-16ch"
 # Open source IDE for exploring and testing APIs
@@ -435,13 +435,21 @@ cask "finetune"
 cask "flashspace"
 # Flip clock screensaver
 cask "fliqlo"
+# Hack patched with Nerd Fonts developer icons
 cask "font-hack-nerd-font"
+# Iosevka patched with Nerd Fonts developer icons
 cask "font-iosevka-nerd-font"
+# JetBrains Mono patched with Nerd Fonts developer icons
 cask "font-jetbrains-mono-nerd-font"
+# Liberation Mono patched with Nerd Fonts developer icons
 cask "font-liberation-nerd-font"
+# Meslo with Powerline status line symbols
 cask "font-meslo-for-powerline"
+# Mononoki patched with Nerd Fonts developer icons
 cask "font-mononoki-nerd-font"
+# Sans serif typeface for Chinese, Japanese and Korean
 cask "font-noto-sans-cjk"
+# Ubuntu patched with Nerd Fonts developer icons
 cask "font-ubuntu-nerd-font"
 # Terminal emulator that uses platform-native UI and GPU acceleration
 cask "ghostty"
@@ -519,6 +527,8 @@ cask "shichizip"
 cask "shottr"
 # React client for Simplenote
 cask "simplenote"
+# OpenSpec document management desktop app
+cask "spectra-app"
 # Music streaming service
 cask "spotify"
 # System monitor for the menu bar
