@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # PostToolUse: once the 5h rate limit crosses the threshold, tell Claude to stop and write a handoff.
 # The handoff skill has disable-model-invocation, so Claude reads its SKILL.md instead of calling Skill.
-# Hooks get no rate-limit data, so statusline.sh writes it to $state ("<pct> <reset_epoch> <extra_ok>").
+# Hooks get no rate-limit data, so statusline.sh writes it to $state ("<pct> <reset_epoch> <extra_pct or ->").
 set -u
 threshold="${CLAUDE_HANDOFF_RATE_PCT:-95}"
+extra_threshold="${CLAUDE_HANDOFF_EXTRA_PCT:-90}"
 state="/tmp/claude/rate-limit-5h"
 
 input=$(cat)
@@ -11,10 +12,15 @@ input=$(cat)
 # Subagents can't hand off the main thread's work.
 [ -n "$(jq -r '.agent_id // empty' <<<"$input")" ] && exit 0
 
-read -r pct reset_epoch extra_ok <"$state" || exit 0
+read -r pct reset_epoch extra_pct <"$state" || exit 0
+# The state file lives in /tmp: accept plain integers only, since $(( )) below would evaluate anything else.
+[[ "${pct:-}" =~ ^[0-9]+$ ]] || exit 0
+[[ "${reset_epoch:-}" =~ ^[0-9]+$ ]] || reset_epoch=0
 [ "${pct:-0}" -ge "$threshold" ] 2>/dev/null || exit 0
-# At 100% with extra usage enabled and credit left, work continues on extra usage: no handoff.
-[ "$pct" -ge 100 ] && [ "${extra_ok:-0}" = "1" ] && exit 0
+# Extra usage enabled: work continues on it, so hand off only when extra itself is nearly used up.
+if [[ "${extra_pct:-}" =~ ^[0-9]+$ ]]; then
+    [ "$extra_pct" -ge "$extra_threshold" ] || exit 0
+fi
 
 session=$(jq -r '.session_id // "unknown"' <<<"$input")
 # resets_at jitters by a second between updates; bucket it to 5 min so one window means one marker.
