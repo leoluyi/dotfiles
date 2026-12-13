@@ -37,6 +37,9 @@ defaults write -g NSRequiresAquaSystemAppearance -bool Yes
 # Change the Number of Recent Items (default: 20)
 defaults write NSGlobalDomain NSRecentDocumentsLimit 0
 
+# Desktop & Dock > Ask to keep changes when closing documents
+defaults write NSGlobalDomain NSCloseAlwaysConfirmsChanges -bool true
+
 ################################################################################
 # System Preferences > Accessibility
 ################################################################################
