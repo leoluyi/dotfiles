@@ -20,3 +20,5 @@
 !output-styles/beginner-tech-translator.md
 !output-styles/pm-ste100-brief.md
 !output-styles/engineer-tldr.md
+!hooks/
+!hooks/handoff-on-rate-limit.sh

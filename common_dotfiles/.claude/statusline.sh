@@ -337,6 +337,9 @@ if true; then
     fi
 fi
 
+# Local patch: expose the 5h rate limit to hooks/handoff-on-rate-limit.sh (hooks get no rate data).
+[ -n "$five_hour_pct" ] && echo "$five_hour_pct $five_hour_reset_epoch" > /tmp/claude/rate-limit-5h
+
 # ── Rate limit lines ────────────────────────────────────
 rate_lines=""
 bar_width=10

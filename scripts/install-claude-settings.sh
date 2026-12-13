@@ -33,10 +33,15 @@ if [[ -f "${target}" ]]; then
   # Template only fills missing keys; machine-local values win (.[0] = target, .[1] = template).
   # `*` replaces arrays, so union permissions.allow to keep both sides' rules.
   # Exception: template wins per key in skillOverrides, so toggling a skill there reaches every machine.
+  # hooks: union each event's matcher list, so template hooks survive machine-local hooks on the same event.
   jq -S -s '
     ((.[0].permissions.allow // []) + (.[1].permissions.allow // []) | unique) as $allow
     | .[1].skillOverrides as $tpl_skills
+    | (.[0].hooks // {}) as $local_hooks
+    | (.[1].hooks // {}) as $tpl_hooks
     | .[1] * .[0]
+    | if ($tpl_hooks == {}) then . else .hooks = (reduce (($local_hooks + $tpl_hooks) | keys[]) as $e
+        ($local_hooks; .[$e] = (($local_hooks[$e] // []) + ($tpl_hooks[$e] // []) | unique))) end
     | if $allow == [] then . else .permissions.allow = $allow end
     | if $tpl_skills == null then . else .skillOverrides = ((.skillOverrides // {}) * $tpl_skills) end
   ' "${target}" "${template}" >"${tmp}"

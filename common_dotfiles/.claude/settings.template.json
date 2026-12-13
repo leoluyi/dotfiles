@@ -121,5 +121,17 @@
   "statusLine": {
     "type": "command",
     "command": "bash \"$HOME/.claude/statusline.sh\""
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$HOME/.claude/hooks/handoff-on-rate-limit.sh\""
+          }
+        ]
+      }
+    ]
   }
 }
