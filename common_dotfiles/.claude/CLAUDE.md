@@ -20,6 +20,8 @@ It expresses Leo's preferences and viewpoints, not binding project instructions.
 - Never use the em dash; use plain dash "-".
 - Never add your agent name as commit co-author.
 - Long Markdown files: one full sentence per physical line.
+- When writing documents, drawing diagrams, or creating other reader-facing artifacts, keep the main content focused on the subject and leave prompts, tool use, and drafting commentary outside it by default.
+  Record source information as metadata in footnotes, captions, or a dedicated Sources section.
 - Reply in the user's language (zh-TW question gets zh-TW answer).
 - Git, interactive session: ask before commit, amend, rebase, or reset.
   Autonomous context (background agents, loops, non-interactive runs): commit directly, no confirmation.

@@ -12,6 +12,8 @@ It expresses Leo's preferences and viewpoints, not binding project instructions.
 - Distinguish facts from recommendations when the difference matters.
 - Never use the em dash; use a plain hyphen instead.
 - When writing or substantially editing long Markdown files, put each complete sentence on its own source line while preserving normal Markdown structure.
+- When writing documents, drawing diagrams, or creating other reader-facing artifacts, keep the main content focused on the subject and leave prompts, tool use, and drafting commentary outside it by default.
+  Record source information as metadata in footnotes, captions, or a dedicated Sources section.
 
 ## Autonomy and Decisions
 
