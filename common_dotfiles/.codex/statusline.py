@@ -62,13 +62,13 @@ def inline(*parts):
     return {"type": "text", "props": {"preserveWhitespace": True}, "children": list(parts)}
 
 
-def row(children):
+def row(children, gap=1):
     children = [child for child in children if child is not None]
     if not children:
         return None
     return {
         "type": "row",
-        "props": {"gap": 1, "wrap": "nowrap"},
+        "props": {"gap": gap, "wrap": "nowrap"},
         "children": children,
     }
 
@@ -104,8 +104,14 @@ def effort_indicator(level, color):
 
 
 def column(rows):
-    rows = [item for item in rows if item is not None]
-    return {"type": "col", "props": {"gap": 0}, "children": rows} if rows else None
+    return {
+        "type": "col",
+        "props": {"gap": 0},
+        "children": [
+            {"type": "text", "props": {"maxLines": 1}, "children": [row(items) or "\u00a0"]}
+            for items in rows
+        ],
+    }
 
 
 def git_branch(cwd):
@@ -134,24 +140,11 @@ def usage_bar(percent):
     value = max(0, min(100, float(percent)))
     filled = int(value // 10)
     color = COLORS["green"] if value < 70 else COLORS["yellow"] if value < 90 else COLORS["red"]
-    children = []
-    if filled:
-        children.append(
-            {
-                "type": "text",
-                "props": {"color": color},
-                "children": [{"type": "icon", "props": {"name": "circle", "inline": True}} for _ in range(filled)],
-            }
-        )
-    if filled < 10:
-        children.append(
-            {
-                "type": "text",
-                "props": {"color": COLORS["green-dim"]},
-                "children": [{"type": "icon", "props": {"name": "empty-circle", "inline": True}} for _ in range(10 - filled)],
-            }
-        )
-    return [{"type": "text", "props": {"preserveWhitespace": True}, "children": children}]
+    return row(
+        [icon_text("circle", color) for _ in range(filled)]
+        + [icon_text("empty-circle", COLORS["green-dim"]) for _ in range(10 - filled)],
+        gap=0,
+    )
 
 
 def reset_time(timestamp, weekly=False):
@@ -190,16 +183,20 @@ def account_windows(account):
     return windows
 
 
-def quota_parts(label, window, weekly=False):
+def quota_parts(label, window, weekly=False, credit=None):
     if not window:
-        return []
+        return [credit] if credit else []
     percent = max(0.0, float(window.get("used_percent", 0)))
     percentage = f"{round(percent)}%"
     color = COLORS["green"] if percent < 70 else COLORS["yellow"] if percent < 90 else COLORS["red"]
-    children = [text(label.ljust(7), COLORS["white"], preserve_whitespace=True), *usage_bar(percent)]
-    children.append(text(percentage.rjust(4), color, preserve_whitespace=True))
+    children = [text(label.ljust(7), COLORS["white"], preserve_whitespace=True), usage_bar(percent)]
+    children.append(text(percentage.rjust(4, "\u00a0"), color))
     reset = reset_time(window.get("resets_at"), weekly)
-    if reset:
+    if credit:
+        tail = [text("⟳", COLORS["muted"]), text(reset, COLORS["white"])] if reset else []
+        tail.extend([text("│", COLORS["muted"]), credit])
+        children.append(row(tail))
+    elif reset:
         children.append(inline(text("⟳ ", COLORS["muted"]), text(reset, COLORS["white"])))
     return children
 
@@ -210,7 +207,7 @@ def extra_parts(headline, window):
         detail = detail[6:]
     children = [text("extra  ", COLORS["white"], preserve_whitespace=True)]
     if window:
-        children.extend(usage_bar(window.get("used_percent", 0)))
+        children.append(usage_bar(window.get("used_percent", 0)))
     children.append(text(detail, COLORS["white"]))
     if window and (reset := reset_time(window.get("resets_at"), weekly=True)):
         children.append(inline(text("⟳ ", COLORS["muted"]), text(reset, COLORS["white"])))
@@ -327,7 +324,7 @@ def credits_text(snapshot):
             pass
     if value is None:
         return None
-    return f"{value} credits"
+    return f"{value} pt"
 
 
 def render(state):
@@ -364,14 +361,17 @@ def render(state):
             else COLORS["red"]
         )
 
-    identity = [text(model.get("display_name", "Codex"), COLORS["blue"])]
+    model_name = model.get("display_name") or "Codex"
+    # Reserve the full model name inside the status line's flex row.
+    model_name = model_name.replace("-", "\u2011").replace(" ", "\u00a0")
+    identity = [text(model_name, COLORS["blue"])]
     separator = text("│", COLORS["muted"])
     if context_percent is not None:
         # Text presentation avoids Ghostty's two-cell emoji redraw artifacts.
         context_parts = [text(f"{round(context_percent)}%", COLORS["muted"])]
         if compact_percent is not None:
             context_parts.extend([text("→", COLORS["muted"]), text(f"{compact_percent}%", compact_color)])
-        identity.extend([separator, text("✍︎", COLORS["warm"]), inline(*context_parts)])
+        identity.extend([separator, text("✍︎", COLORS["amber"]), inline(*context_parts)])
     if project:
         identity.extend([separator, text(project, COLORS["cyan"])])
     if branch:
@@ -399,18 +399,25 @@ def render(state):
     policy = approval.get("policy")
     reviewer = approval.get("reviewer")
     agent_state = (thread.get("agent") or {}).get("state")
+    if agent_state:
+        glyph, color = {
+            "starting": ("◌", "muted"),
+            "ready": ("●", "muted"),
+            "thinking": ("◐", "white"),
+            "working": ("▶", "white"),
+            "waiting": ("Ⅱ", "muted"),
+        }.get(agent_state, ("?", "muted"))
+        identity.insert(0, text(glyph, COLORS[color]))
 
-    current = quota_parts("current", windows.get("current"))
-    weekly = quota_parts("weekly", windows.get("weekly"), weekly=True)
+    credit_label = None
     if credit:
         # A full quota signals possible credit use, not a confirmed charge.
         exhausted = any(float(windows[key].get("used_percent", 0)) >= 100
                         for key in ("current", "weekly") if key in windows)
-        color = COLORS["amber"] if exhausted else COLORS["muted"]
-        label = f"extra · {credit}" if exhausted else credit
-        if current:
-            current.append(separator)
-        current.append(text(label, color))
+        label = f"extra {credit}" if exhausted else credit
+        credit_label = text(label.replace(" ", "\u00a0"), COLORS["amber"] if exhausted else COLORS["muted"])
+    current = quota_parts("current", windows.get("current"), credit=credit_label)
+    weekly = quota_parts("weekly", windows.get("weekly"), weekly=True)
     headline = (account.get("workspace") or {}).get("headline")
     if headline or "extra" in windows:
         if current:
@@ -419,21 +426,25 @@ def render(state):
 
     footer = []
     if permission:
-        footer.extend([text(f"▸▸ {permission}", COLORS["yellow"]), text("(/permissions)", COLORS["muted"])])
-    for detail in (
-        f"profile {profile}" if profile else None,
-        "approval on request" if policy == "on-request" else f"approval {policy}" if policy else None,
-        "auto review" if reviewer in ("auto_review", "auto-review") else f"reviewer {reviewer}" if reviewer else None,
-        "esc to interrupt" if agent_state == "running" else None,
-        f"← agent {agent_state}" if agent_state and agent_state != "ready" else None,
-    ):
-        if detail:
-            if footer:
-                footer.append(text("·", COLORS["muted"]))
-            footer.append(text(detail, COLORS["muted"]))
+        permission_label = f"▸▸ {permission}".replace(" ", "\u00a0").replace("-", "\u2011")
+        footer.append(row([
+            text(permission_label, COLORS["yellow"]),
+            text("(/\u2060permissions)", COLORS["muted"]),
+        ]))
+    if profile:
+        if footer:
+            footer.append(text("·", COLORS["muted"]))
+        footer.append(text(f"profile {profile}", COLORS["muted"]))
     if footer:
         identity.extend([separator, *footer])
-    return column([row(identity), row(current), row(weekly)])
+    review = [
+        text("approval on request" if policy == "on-request" else f"approval {policy}", COLORS["muted"]) if policy else None,
+        text("·", COLORS["muted"]) if policy and reviewer else None,
+        text("auto review" if reviewer in ("auto_review", "auto-review") else f"reviewer {reviewer}", COLORS["muted"]) if reviewer else None,
+    ]
+    if policy or reviewer:
+        identity.extend([separator, *review])
+    return column([identity, current, weekly])
 
 
 def respond(method, params):
