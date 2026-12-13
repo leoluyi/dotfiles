@@ -1,0 +1,497 @@
+#!/usr/bin/env python3
+"""A compact, multi-row Codex status line rendered from the active thread."""
+
+import datetime as dt
+import atexit
+import json
+import os
+import queue
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from decimal import Decimal, InvalidOperation, ROUND_DOWN
+
+
+URI = "ui://visual-statusline/footer"
+COLORS = {
+    "white": "#dedede",
+    "warm": "#d5c6a4",
+    "muted": "#929292",
+    "blue": "#4e9fff",
+    "cyan": "#65c2cc",
+    "green": "#4caf67",
+    "green-dim": "#416f4c",
+    "yellow": "#efbd3d",
+    "amber": "#ffa657",
+    "purple": "#b58cff",
+    "red": "#ed5b5b",
+}
+TOOL = {
+    "name": "statusline",
+    "title": "Visual status line",
+    "description": "Show model, workspace, usage windows, and thread state.",
+    "inputSchema": {"type": "object", "properties": {}},
+    "_meta": {
+        "openai/ui": {"entrypoints": [{"type": "statusline", "resourceUri": URI}]}
+    },
+}
+_app_server = None
+_app_server_initialized = False
+_app_server_lines = queue.Queue()
+_app_server_lock = threading.Lock()
+_app_server_request_id = 0
+_credits_cache = (0.0, None)
+
+
+def text(value, color=None, weight=None, preserve_whitespace=False):
+    if value is None or value == "":
+        return None
+    props = {}
+    if color:
+        props["color"] = color
+    if weight:
+        props["weight"] = weight
+    if preserve_whitespace:
+        props["preserveWhitespace"] = True
+    return {"type": "text", "props": props, "children": [str(value)]}
+
+
+def inline(*parts):
+    return {"type": "text", "props": {"preserveWhitespace": True}, "children": list(parts)}
+
+
+def row(children):
+    children = [child for child in children if child is not None]
+    if not children:
+        return None
+    return {
+        "type": "row",
+        "props": {"gap": 1, "wrap": "nowrap"},
+        "children": children,
+    }
+
+
+def icon_text(name, color):
+    return {
+        "type": "text",
+        "props": {"color": color},
+        "children": [{"type": "icon", "props": {"name": name, "inline": True}}],
+    }
+
+
+def effort_color(level):
+    return {
+        "low": COLORS["cyan"],
+        "medium": COLORS["yellow"],
+        "high": COLORS["purple"],
+        "xhigh": COLORS["purple"],
+        "max": COLORS["purple"],
+        "ultra": COLORS["purple"],
+    }.get(str(level).lower(), COLORS["muted"])
+
+
+def effort_indicator(level, color):
+    normalized = str(level).lower()
+    if normalized == "low":
+        return text("◔", color)
+    if normalized == "medium":
+        return text("◑", color)
+    if normalized in ("high", "xhigh", "max", "ultra"):
+        return icon_text("circle", color)
+    return icon_text("circle-dashed", color)
+
+
+def column(rows):
+    rows = [item for item in rows if item is not None]
+    return {"type": "col", "props": {"gap": 0}, "children": rows} if rows else None
+
+
+def git_branch(cwd):
+    if not cwd:
+        return None
+    # shortcut: omit branch when git status exceeds 0.5s; raise the timeout for slow repositories.
+    try:
+        result = subprocess.run(
+            ["git", "-C", cwd, "status", "--short", "--branch"],
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=0.5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    lines = result.stdout.splitlines()
+    if result.returncode or not lines or not lines[0].startswith("## "):
+        return None
+    branch = lines[0][3:].split("...", 1)[0].strip()
+    dirty = any(line and not line.startswith("## ") for line in lines[1:])
+    return f"{branch}{'*' if dirty else ''}"
+
+
+def usage_bar(percent):
+    value = max(0, min(100, float(percent)))
+    filled = int(value // 10)
+    color = COLORS["green"] if value < 70 else COLORS["yellow"] if value < 90 else COLORS["red"]
+    children = []
+    if filled:
+        children.append(
+            {
+                "type": "text",
+                "props": {"color": color},
+                "children": [{"type": "icon", "props": {"name": "circle", "inline": True}} for _ in range(filled)],
+            }
+        )
+    if filled < 10:
+        children.append(
+            {
+                "type": "text",
+                "props": {"color": COLORS["green-dim"]},
+                "children": [{"type": "icon", "props": {"name": "empty-circle", "inline": True}} for _ in range(10 - filled)],
+            }
+        )
+    return [{"type": "text", "props": {"preserveWhitespace": True}, "children": children}]
+
+
+def reset_time(timestamp, weekly=False):
+    if timestamp is None:
+        return None
+    moment = dt.datetime.fromtimestamp(float(timestamp)).astimezone()
+    clock = moment.strftime("%I:%M%p").lstrip("0").lower()
+    return f"{moment.strftime('%b').lower()} {moment.day}, {clock}" if weekly else clock
+
+
+def account_windows(account):
+    windows = {}
+    priorities = {}
+    for snapshot in account.get("rate_limits", []) or []:
+        preferred = snapshot.get("limit_id") == "codex"
+        is_extra = "extra" in f"{snapshot.get('limit_id', '')} {snapshot.get('limit_name') or ''}".lower()
+        for slot, fallback in (("primary_limit", "current"), ("secondary_limit", "weekly")):
+            window = snapshot.get(slot)
+            if not window:
+                continue
+            minutes = window.get("window_minutes")
+            if is_extra:
+                key = "extra"
+            elif minutes is None:
+                key = fallback
+            elif 240 <= minutes <= 360:
+                key = "current"
+            elif 10_000 <= minutes <= 11_000:
+                key = "weekly"
+            else:
+                continue
+            priority = 0 if preferred else 1
+            if key not in windows or priority < priorities[key]:
+                windows[key] = window
+                priorities[key] = priority
+    return windows
+
+
+def quota_parts(label, window, weekly=False):
+    if not window:
+        return []
+    percent = max(0.0, float(window.get("used_percent", 0)))
+    percentage = f"{round(percent)}%"
+    color = COLORS["green"] if percent < 70 else COLORS["yellow"] if percent < 90 else COLORS["red"]
+    children = [text(label.ljust(7), COLORS["white"], preserve_whitespace=True), *usage_bar(percent)]
+    children.append(text(percentage.rjust(4), color, preserve_whitespace=True))
+    reset = reset_time(window.get("resets_at"), weekly)
+    if reset:
+        children.append(inline(text("⟳ ", COLORS["muted"]), text(reset, COLORS["white"])))
+    return children
+
+
+def extra_parts(headline, window):
+    detail = headline or ""
+    if detail.lower().startswith("extra "):
+        detail = detail[6:]
+    children = [text("extra  ", COLORS["white"], preserve_whitespace=True)]
+    if window:
+        children.extend(usage_bar(window.get("used_percent", 0)))
+    children.append(text(detail, COLORS["white"]))
+    if window and (reset := reset_time(window.get("resets_at"), weekly=True)):
+        children.append(inline(text("⟳ ", COLORS["muted"]), text(reset, COLORS["white"])))
+    return children
+
+
+def spend_text(limit):
+    try:
+        used = Decimal(limit["used"])
+        maximum = Decimal(limit["limit"])
+    except (KeyError, TypeError, ValueError, InvalidOperation):
+        return None
+    if limit.get("unit") == "usd":
+        return f"${used:,.2f}/${maximum:,.2f}"
+    return f"{used}/{maximum} {limit.get('unit', '')}".rstrip()
+
+
+def _app_server_readline(process, lines):
+    for line in process.stdout:
+        try:
+            lines.put(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    lines.put(None)
+
+
+def _stop_app_server():
+    global _app_server, _app_server_initialized
+    process, _app_server = _app_server, None
+    _app_server_initialized = False
+    if process and process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=0.2)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+
+def _app_server_rpc(method, params, timeout):
+    global _app_server, _app_server_lines, _app_server_request_id
+    executable = shutil.which("codex")
+    if not executable:
+        return None
+    if _app_server is None or _app_server.poll() is not None:
+        _stop_app_server()
+        command = [executable]
+        for server in ("context7", "playwright", "visual_statusline"):
+            command.extend(["--config", f"mcp_servers.{server}.enabled=false"])
+        command.extend(["app-server", "--listen", "stdio://"])
+        try:
+            _app_server = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        except OSError:
+            return None
+        _app_server_lines = queue.Queue()
+        threading.Thread(target=_app_server_readline, args=(_app_server, _app_server_lines), daemon=True).start()
+
+    _app_server_request_id += 1
+    request_id = _app_server_request_id
+    try:
+        _app_server.stdin.write(json.dumps({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}) + "\n")
+        _app_server.stdin.flush()
+        deadline = time.monotonic() + timeout
+        while True:
+            message = _app_server_lines.get(timeout=max(0.01, deadline - time.monotonic()))
+            if message is None:
+                return None
+            if message.get("id") == request_id:
+                return message.get("result")
+    except (BrokenPipeError, OSError, queue.Empty):
+        return None
+
+
+def codex_credit_state():
+    global _credits_cache, _app_server_initialized
+    now = time.monotonic()
+    if now < _credits_cache[0]:
+        return _credits_cache[1]
+    result = None
+    with _app_server_lock:
+        now = time.monotonic()
+        if now < _credits_cache[0]:
+            return _credits_cache[1]
+        deadline = time.monotonic() + 2.5
+        try:
+            if not _app_server_initialized:
+                if _app_server_rpc("initialize", {"clientInfo": {"name": "visual-statusline", "title": "Visual Statusline", "version": "1.0"}, "capabilities": {"experimentalApi": True}}, max(0.01, deadline - time.monotonic())) is None:
+                    raise RuntimeError("App Server initialize failed")
+                _app_server.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "initialized", "params": {}}) + "\n")
+                _app_server.stdin.flush()
+                _app_server_initialized = True
+            response = _app_server_rpc("account/rateLimits/read", None, max(0.01, deadline - time.monotonic()))
+            rate_limits = response.get("rateLimits") if response else None
+            result = {key: rate_limits.get(key) for key in ("credits", "individualLimit")} if rate_limits else None
+        except (AttributeError, BrokenPipeError, OSError, RuntimeError):
+            result = None
+        if result is None:
+            _stop_app_server()
+        _credits_cache = (time.monotonic() + 60, result)
+    return _credits_cache[1]
+
+
+def credits_text(snapshot):
+    if not snapshot:
+        return None
+    credits = snapshot.get("credits") or {}
+    value = None
+    if credits.get("unlimited"):
+        value = "Unlimited"
+    elif credits.get("hasCredits") and credits.get("balance") is not None:
+        try:
+            balance = Decimal(str(credits["balance"])).quantize(Decimal("1"), rounding=ROUND_DOWN)
+            value = f"{balance:,}"
+        except (InvalidOperation, TypeError, ValueError):
+            pass
+    if value is None:
+        return None
+    return f"{value} credits"
+
+
+def render(state):
+    thread = state.get("thread") or {}
+    model = thread.get("model") or {}
+    usage = thread.get("usage") or {}
+    workspace = thread.get("workspace") or {}
+    config = state.get("config") or {}
+    account = state.get("account") or {}
+
+    cwd = workspace.get("cwd", "")
+    project = os.path.basename(cwd.rstrip("/")) or cwd
+    branch = git_branch(cwd)
+
+    context = usage.get("context") or {}
+    used_tokens = context.get("used_tokens")
+    context_window_size = context.get("context_window_size")
+    context_percent = context.get("used_percentage")
+    compact_percent = None
+    if used_tokens is not None and context_window_size:
+        used_tokens = int(used_tokens)
+        context_window_size = int(context_window_size)
+        if context_window_size > 0:
+            context_percent = used_tokens * 100 // context_window_size
+            compact_threshold = 250_000 if context_window_size >= 1_000_000 else 160_000
+            compact_percent = used_tokens * 100 // compact_threshold
+
+    compact_color = COLORS["red"]
+    if compact_percent is not None:
+        compact_color = (
+            COLORS["green"] if compact_percent < 50
+            else COLORS["warm"] if compact_percent < 70
+            else COLORS["yellow"] if compact_percent < 90
+            else COLORS["red"]
+        )
+
+    identity = [text(model.get("display_name", "Codex"), COLORS["blue"])]
+    separator = text("│", COLORS["muted"])
+    if context_percent is not None:
+        # Text presentation avoids Ghostty's two-cell emoji redraw artifacts.
+        context_parts = [text(f"{round(context_percent)}%", COLORS["muted"])]
+        if compact_percent is not None:
+            context_parts.extend([text("→", COLORS["muted"]), text(f"{compact_percent}%", compact_color)])
+        identity.extend([separator, text("✍︎", COLORS["warm"]), inline(*context_parts)])
+    if project:
+        identity.extend([separator, text(project, COLORS["cyan"])])
+    if branch:
+        if branch.endswith("*"):
+            identity.append(inline(text(f"({branch[:-1]}", COLORS["green"]),
+                                   text("*", COLORS["red"]), text(")", COLORS["green"])))
+        else:
+            identity.append(text(f"({branch})", COLORS["green"]))
+    if effort := model.get("reasoning_level"):
+        color = effort_color(effort)
+        identity.extend([separator, effort_indicator(effort, color), text(effort, color)])
+    cost = (usage.get("cost") or {}).get("total_cost_usd")
+    if cost is not None:
+        identity.extend([{"type": "spacer"}, text(f"${cost:.2f}", COLORS["warm"])])
+
+    credit_state = codex_credit_state()
+    credit = credits_text(credit_state)
+    if spend := spend_text((credit_state or {}).get("individualLimit") or {}):
+        identity.extend([text("│", COLORS["muted"]), text("spend", COLORS["muted"]), text(spend, COLORS["warm"])])
+
+    windows = account_windows(account)
+    permission = (thread.get("permissions") or {}).get("display_name")
+    profile = config.get("profile")
+    approval = thread.get("approval") or {}
+    policy = approval.get("policy")
+    reviewer = approval.get("reviewer")
+    agent_state = (thread.get("agent") or {}).get("state")
+
+    current = quota_parts("current", windows.get("current"))
+    weekly = quota_parts("weekly", windows.get("weekly"), weekly=True)
+    if credit:
+        # A full quota signals possible credit use, not a confirmed charge.
+        exhausted = any(float(windows[key].get("used_percent", 0)) >= 100
+                        for key in ("current", "weekly") if key in windows)
+        color = COLORS["amber"] if exhausted else COLORS["muted"]
+        label = f"extra · {credit}" if exhausted else credit
+        if current:
+            current.append(separator)
+        current.append(text(label, color))
+    headline = (account.get("workspace") or {}).get("headline")
+    if headline or "extra" in windows:
+        if current:
+            current.append(separator)
+        current.extend(extra_parts(headline, windows.get("extra")))
+
+    footer = []
+    if permission:
+        footer.extend([text(f"▸▸ {permission}", COLORS["yellow"]), text("(/permissions)", COLORS["muted"])])
+    for detail in (
+        f"profile {profile}" if profile else None,
+        "approval on request" if policy == "on-request" else f"approval {policy}" if policy else None,
+        "auto review" if reviewer in ("auto_review", "auto-review") else f"reviewer {reviewer}" if reviewer else None,
+        "esc to interrupt" if agent_state == "running" else None,
+        f"← agent {agent_state}" if agent_state and agent_state != "ready" else None,
+    ):
+        if detail:
+            if footer:
+                footer.append(text("·", COLORS["muted"]))
+            footer.append(text(detail, COLORS["muted"]))
+    if footer:
+        identity.extend([separator, *footer])
+    return column([row(identity), row(current), row(weekly)])
+
+
+def respond(method, params):
+    if method == "initialize":
+        return {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {"tools": {}, "resources": {}},
+            "serverInfo": {"name": "visual-statusline", "version": "1.0"},
+        }
+    if method == "ping":
+        return {}
+    if method == "tools/list":
+        return {"tools": [TOOL]}
+    if method == "tools/call":
+        if params.get("name") != TOOL["name"]:
+            raise ValueError("Unknown tool name")
+        return {"content": [{"type": "text", "text": f"The statusline resource is {URI}."}]}
+    if method == "resources/list":
+        return {"resources": [{"name": "footer", "uri": URI, "mimeType": "application/json"}]}
+    if method == "resources/templates/list":
+        return {"resourceTemplates": []}
+    if method == "resources/read":
+        if params.get("uri") != URI:
+            raise ValueError("Unknown resource URI")
+        state = params.get("_meta", {}).get("com.openai/codex-statusline-state", {})
+        return {
+            "contents": [
+                {
+                    "uri": URI,
+                    "mimeType": "application/json",
+                    "text": json.dumps(render(state), ensure_ascii=False),
+                }
+            ]
+        }
+    raise KeyError(method)
+
+
+def main():
+    for line in sys.stdin.buffer:
+        reply = {"jsonrpc": "2.0", "id": None}
+        try:
+            request = json.loads(line)
+            if not isinstance(request, dict) or not isinstance(request.get("method"), str):
+                reply["error"] = {"code": -32600, "message": "Invalid request"}
+            elif "id" not in request:
+                continue
+            else:
+                reply["id"] = request["id"]
+                reply["result"] = respond(request["method"], request.get("params", {}))
+        except json.JSONDecodeError:
+            reply["error"] = {"code": -32700, "message": "Parse error"}
+        except KeyError:
+            reply["error"] = {"code": -32601, "message": "Method not found"}
+        except (TypeError, ValueError, AttributeError):
+            reply["error"] = {"code": -32602, "message": "Invalid parameters"}
+        print(json.dumps(reply), flush=True)
+
+
+if __name__ == "__main__":
+    atexit.register(_stop_app_server)
+    main()

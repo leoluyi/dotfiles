@@ -7,6 +7,8 @@ tracked_config="$repo_dir/common_dotfiles/.codex/config.toml"
 codex_dir="$HOME/.codex"
 user_config="$codex_dir/config.toml"
 base_config="$codex_dir/.config.toml.base"
+provider="$repo_dir/common_dotfiles/.codex/statusline.py"
+installed="$codex_dir/statusline.py"
 
 copy_private() {
   local source="$1"
@@ -39,7 +41,16 @@ if [ ! -f "$tracked_config" ]; then
   exit 1
 fi
 
+if ! python3 -c 'import sys; compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")' "$provider"; then
+  printf 'Cannot load Codex statusline with python3: %s\n' "$provider" >&2
+  exit 1
+fi
+
 if [ "${1:-}" = "--check" ]; then
+  if ! [ "$installed" -ef "$provider" ]; then
+    printf 'Codex statusline is not linked: %s\n' "$installed" >&2
+    exit 1
+  fi
   if [ ! -f "$user_config" ] || [ -L "$user_config" ]; then
     printf 'Codex user config is not a regular file: %s\n' "$user_config" >&2
     exit 1
@@ -53,6 +64,9 @@ if [ "${1:-}" = "--check" ]; then
 fi
 
 mkdir -p "$codex_dir"
+if ! [ "$installed" -ef "$provider" ]; then
+  ln -s "$provider" "$installed"
+fi
 
 if [ -L "$user_config" ]; then
   if [ "$(readlink -f "$user_config")" != "$tracked_config" ]; then

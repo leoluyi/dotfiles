@@ -4,6 +4,7 @@
 !.gitignore
 !AGENTS.md
 !config.toml
+!statusline.py
 !rules/
 rules/*
 !rules/default.rules

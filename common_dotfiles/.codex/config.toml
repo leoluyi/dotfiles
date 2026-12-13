@@ -32,15 +32,21 @@ args = ["-y", "@upstash/context7-mcp"]
 command = "npx"
 args = ["-y", "@playwright/mcp@latest"]
 
+[mcp_servers.visual_statusline]
+command = "/bin/sh"
+args = ["-c", "exec python3 \"$HOME/.codex/statusline.py\""]
+
 [shell_environment_policy.set]
 UV_CACHE_DIR = "/tmp/codex-uv-cache"
 
 [tui]
-status_line = ["model-with-reasoning", "git-branch", "current-dir", "permissions", "approval-mode", "context-used", "five-hour-limit", "weekly-limit", "task-progress"]
+status_line = ["model-with-reasoning", "git-branch", "current-dir", "context-used", "five-hour-limit", "weekly-limit"]
+status_line_provider = { server = "visual_statusline", tool = "statusline" }
 status_line_use_colors = true
 
 [features]
 js_repl = false
+tui_extensions_statusline = true
 
 [plugins."context7@context7-marketplace"]
 enabled = true
