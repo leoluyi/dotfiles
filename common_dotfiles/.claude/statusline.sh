@@ -338,7 +338,12 @@ if true; then
 fi
 
 # Local patch: expose the 5h rate limit to hooks/handoff-on-rate-limit.sh (hooks get no rate data).
-[ -n "$five_hour_pct" ] && echo "$five_hour_pct $five_hour_reset_epoch" > /tmp/claude/rate-limit-5h
+# Third field: 1 when extra usage is enabled and still has credit, so the hook can stay quiet at 100%.
+extra_ok=0
+if [ "$extra_enabled" = "true" ]; then
+    extra_ok=$(echo "$usage_data" | jq -r 'if (.extra_usage.utilization // 0) < 100 then 1 else 0 end' 2>/dev/null || echo 0)
+fi
+[ -n "$five_hour_pct" ] && echo "$five_hour_pct $five_hour_reset_epoch ${extra_ok:-0}" > /tmp/claude/rate-limit-5h
 
 # ── Rate limit lines ────────────────────────────────────
 rate_lines=""
