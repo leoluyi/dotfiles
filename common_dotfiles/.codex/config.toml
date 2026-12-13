@@ -40,6 +40,7 @@ args = ["-c", "exec python3 \"$HOME/.codex/statusline.py\""]
 UV_CACHE_DIR = "/tmp/codex-uv-cache"
 
 [tui]
+theme = "gruvbox-dark"
 status_line = ["model-with-reasoning", "git-branch", "current-dir", "context-used", "five-hour-limit", "weekly-limit"]
 status_line_provider = { server = "visual_statusline", tool = "statusline" }
 status_line_use_colors = true
