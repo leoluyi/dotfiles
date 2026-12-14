@@ -108,8 +108,9 @@ def column(rows):
         "type": "col",
         "props": {"gap": 0},
         "children": [
-            {"type": "text", "props": {"maxLines": 1}, "children": [row(items) or "\u00a0"]}
+            {"type": "text", "props": {"maxLines": 1}, "children": [content]}
             for items in rows
+            if (content := row(items))
         ],
     }
 
