@@ -309,22 +309,28 @@ def codex_credit_state():
     return _credits_cache[1]
 
 
-def credits_text(snapshot):
+def credits_text(snapshot, windows):
     if not snapshot:
         return None
     credits = snapshot.get("credits") or {}
-    value = None
+    color = "muted"
     if credits.get("unlimited"):
         value = "Unlimited"
     elif credits.get("hasCredits") and credits.get("balance") is not None:
         try:
             balance = Decimal(str(credits["balance"])).quantize(Decimal("1"), rounding=ROUND_DOWN)
+            if not balance.is_finite():
+                return None
             value = f"{balance:,}"
         except (InvalidOperation, TypeError, ValueError):
-            pass
-    if value is None:
+            return None
+        # A full quota signals possible credit use, not a confirmed charge.
+        if any(float(windows[key].get("used_percent", 0)) >= 100
+               for key in ("current", "weekly") if key in windows):
+            color = "blue" if balance >= 500 * 0.20 else "red"
+    else:
         return None
-    return f"{value} pt"
+    return text(f"extra\u00a0{value}\u00a0pt", COLORS[color])
 
 
 def render(state):
@@ -388,7 +394,6 @@ def render(state):
         identity.extend([{"type": "spacer"}, text(f"${cost:.2f}", COLORS["warm"])])
 
     credit_state = codex_credit_state()
-    credit = credits_text(credit_state)
     if spend := spend_text((credit_state or {}).get("individualLimit") or {}):
         identity.extend([text("│", COLORS["muted"]), text("spend", COLORS["muted"]), text(spend, COLORS["warm"])])
 
@@ -409,13 +414,7 @@ def render(state):
         }.get(agent_state, ("?", "muted"))
         identity.insert(0, text(glyph, COLORS[color]))
 
-    credit_label = None
-    if credit:
-        # A full quota signals possible credit use, not a confirmed charge.
-        exhausted = any(float(windows[key].get("used_percent", 0)) >= 100
-                        for key in ("current", "weekly") if key in windows)
-        label = f"extra {credit}" if exhausted else credit
-        credit_label = text(label.replace(" ", "\u00a0"), COLORS["amber"] if exhausted else COLORS["muted"])
+    credit_label = credits_text(credit_state, windows)
     current = quota_parts("current", windows.get("current"), credit=credit_label)
     weekly = quota_parts("weekly", windows.get("weekly"), weekly=True)
     headline = (account.get("workspace") or {}).get("headline")
