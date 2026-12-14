@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from decimal import Decimal, InvalidOperation, ROUND_DOWN
+from functools import lru_cache
 
 
 URI = "ui://visual-statusline/footer"
@@ -79,6 +80,35 @@ def icon_text(name, color):
         "props": {"color": color},
         "children": [{"type": "icon", "props": {"name": name, "inline": True}}],
     }
+
+
+@lru_cache(maxsize=1)
+def model_defaults(path, mtime_ns):
+    with open(path, encoding="utf-8") as source:
+        models = json.load(source)["models"]
+    defaults = {}
+    for model in models:
+        if not isinstance(model, dict) or not isinstance(model.get("default_reasoning_level"), str):
+            continue
+        for name in (model.get("slug"), model.get("display_name")):
+            if isinstance(name, str):
+                defaults[name.casefold()] = model["default_reasoning_level"]
+    return defaults
+
+
+def default_effort(model):
+    names = (model.get("slug"), model.get("display_name"))
+    if not any(names):
+        return None
+    home = os.getenv("CODEX_HOME") or os.path.expanduser("~/.codex")
+    path = os.path.join(home, "models_cache.json")
+    try:
+        defaults = model_defaults(path, os.stat(path).st_mtime_ns)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    for name in names:
+        if isinstance(name, str) and name.casefold() in defaults:
+            return defaults[name.casefold()]
 
 
 def effort_color(level):
@@ -387,7 +417,7 @@ def render(state):
                                    text("*", COLORS["red"]), text(")", COLORS["green"])))
         else:
             identity.append(text(f"({branch})", COLORS["green"]))
-    if effort := model.get("reasoning_level"):
+    if effort := model.get("reasoning_level") or default_effort(model):
         color = effort_color(effort)
         identity.extend([separator, effort_indicator(effort, color), text(effort, color)])
     cost = (usage.get("cost") or {}).get("total_cost_usd")
