@@ -22,6 +22,8 @@ brew "aichat"
 brew "aria2"
 # Record and share terminal sessions
 brew "asciinema"
+# CLI tool to start VMs with libkrun
+brew "krunkit"
 # Tool for managing OCI containers and pods
 brew "podman"
 # To build and run Airflow DAGs locally and interact with the Astronomer API
@@ -388,8 +390,8 @@ cask "nikitabobko/tap/aerospace"
 cask "airstats"
 # Enable Windows-like alt-tab
 cask "alt-tab"
-# Terminal interface for Antigravity agents
-cask "antigravity-cli"
+# Agent orchestration platform
+cask "antigravity"
 # Inspect application bundles
 cask "apparency"
 # Application uninstaller
