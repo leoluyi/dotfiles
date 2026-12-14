@@ -8,7 +8,6 @@ tap "gromgit/brewtils", trusted: true
 tap "gromgit/fuse", trusted: true
 tap "instantclienttap/instantclient", trusted: true
 tap "leoluyi/tap"
-tap "louis-cfm/coucou", "https://github.com/Louis-CFM/coucou"
 tap "mycometg3/qlstephenswift", "https://github.com/MyCometG3/homebrew-qlstephenswift"
 tap "nikitabobko/tap", trusted: true
 tap "oven-sh/bun", trusted: true
@@ -23,8 +22,6 @@ brew "aichat"
 brew "aria2"
 # Record and share terminal sessions
 brew "asciinema"
-# CLI tool to start VMs with libkrun
-brew "krunkit"
 # Tool for managing OCI containers and pods
 brew "podman"
 # To build and run Airflow DAGs locally and interact with the Astronomer API
@@ -397,8 +394,6 @@ cask "antigravity-cli"
 cask "apparency"
 # Application uninstaller
 cask "appcleaner"
-# Chromium based browser
-cask "arc"
 # Virtual Audio Driver
 cask "blackhole-16ch"
 # Open source IDE for exploring and testing APIs
@@ -413,8 +408,6 @@ cask "claude-code@latest"
 cask "cmux"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
-# Notch companion that keeps an eye on your AI coding agents
-cask "louis-cfm/coucou/coucou"
 # Server and cloud storage browser
 cask "cyberduck"
 # Universal database tool and SQL client
@@ -509,16 +502,12 @@ cask "pika"
 cask "podman-desktop"
 # Collaboration platform for API development
 cask "postman"
-# Quick Look plugin for subtitle (.srt) files
-cask "qladdict"
 # Quick Look generator for Markdown files
 cask "qlmarkdown"
 # Quick Look plugin app
 cask "mycometg3/qlstephenswift/qlstephenswift", trusted: true
 # Thumbnails, static previews, cover art and metadata for video files
 cask "quicklook-video"
-# Quick Look generator for Adobe Swatch Exchange files
-cask "quicklookase"
 # Control your tools with a few keystrokes
 cask "raycast"
 # 7-Zip derivative GUI
@@ -561,8 +550,6 @@ cask "typora"
 cask "visual-studio-code"
 # Terminal emulator
 cask "wave"
-# Quick Look plugin for webp files
-cask "webpquicklook"
 # GPU-accelerated cross-platform terminal emulator and multiplexer
 cask "wezterm"
 # Native desktop client for WhatsApp
