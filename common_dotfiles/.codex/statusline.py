@@ -285,8 +285,10 @@ def _app_server_rpc(method, params, timeout):
     if _app_server is None or _app_server.poll() is not None:
         _stop_app_server()
         command = [executable]
-        for server in ("context7", "playwright", "visual_statusline"):
+        for server in ("playwright", "visual_statusline"):
             command.extend(["--config", f"mcp_servers.{server}.enabled=false"])
+        # Codex ignores this override if the plugin key is quoted.
+        command.extend(["--config", "plugins.context7@context7-marketplace.enabled=false"])
         command.extend(["app-server", "--listen", "stdio://"])
         try:
             _app_server = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
