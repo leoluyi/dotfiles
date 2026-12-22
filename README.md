@@ -38,6 +38,18 @@ set -- -f; bash bootstrap_macos.sh
 ./scripts/install-firecrawl.sh # Firecrawl CLI and agent skills
 ```
 
+### Install agent plugins and skills
+
+Install the CLI you use first, then run its plugin script.
+Each plugin script works without the other CLI.
+Both need Node.js (`npx`), and the Claude Code script also needs `jq`; `install_apps_centos.sh` installs neither.
+
+```bash
+./scripts/install-claude-plugins.sh # Claude Code only
+./scripts/install-codex-plugins.sh  # Codex only
+./scripts/install-agent-skills.sh   # shared skills, for either CLI (needs npm and jq)
+```
+
 ### macOS setup scripts
 
 macOS-only setup scripts live under `scripts/macos/` (run from repo root). Cross-platform installers stay at `scripts/` root.

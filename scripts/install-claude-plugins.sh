@@ -77,11 +77,11 @@ done
 claude mcp get playwright &>/dev/null || run claude mcp add -s user playwright npx @playwright/mcp@latest
 # `install` also initializes cwd as a workspace (.playwright/, .claude/skills/); run it in a throwaway dir
 if pw_tmp="$(mktemp -d)" && pushd "$pw_tmp" >/dev/null; then
-  run playwright-cli install --skills --global
+  run npx -y @playwright/cli@latest install --skills --global
   popd >/dev/null || true
   rm -rf "$pw_tmp"
 else
-  FAILURES+=("playwright-cli install --skills --global (no temp dir)")
+  FAILURES+=("npx -y @playwright/cli@latest install --skills --global (no temp dir)")
 fi
 run "${script_dir}/install-claude-settings.sh"
 run "${script_dir}/sync-claude-statusline.sh"

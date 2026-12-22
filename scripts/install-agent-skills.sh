@@ -37,20 +37,20 @@ clone_or_pull() {
 # run clone_or_pull https://github.com/garrytan/gstack ~/.claude/skills/gstack  # removed, ~90% redundant with ECC + superpowers (bare skill names clash)
 # echo "NOTE: gstack requires Bun v1.0+ (https://bun.sh)"
 # (cd ~/.claude/skills/gstack && ./setup)
-npx skills@latest add mattpocock/skills -g -y --all
+run npx skills@latest add mattpocock/skills -g -y --all
 # mattpocock ships obsidian-vault pinned to their own vault path; drop it so our
 # forked version (in leoluyi/skills) installs cleanly instead of being skipped as
 # a name conflict. Order matters: remove AFTER mattpocock's --all, BEFORE leoluyi.
 npx skills@latest remove obsidian-vault -g -y 2>/dev/null || true
-npx skills@latest add leoluyi/skills -g -y
+run npx skills@latest add leoluyi/skills -g -y
 # Official Anthropic writing skill: brainstorm -> curate -> draft -> polish, section by section
-npx skills@latest add anthropics/skills -g -y -s doc-coauthoring
+run npx skills@latest add anthropics/skills -g -y -s doc-coauthoring
 # Official Anthropic skill: generate/apply cohesive visual themes across a project
-npx skills@latest add anthropics/skills -g -y -s theme-factory
+run npx skills@latest add anthropics/skills -g -y -s theme-factory
 # caveman is also installed as a Claude Code plugin above; this line targets Codex CLI
-npx skills@latest add JuliusBrussee/caveman -g -a codex -y
-npx skills@latest add sunbigfly/ppt-agent-skills -g -y
-npx skills update -g -y
+run npx skills@latest add JuliusBrussee/caveman -g -a codex -y
+run npx skills@latest add sunbigfly/ppt-agent-skills -g -y
+run npx skills update -g -y
 
 # Playwright CLI + shared skill (~/.agents/skills); per-agent MCP setup lives in install-{claude,codex}-plugins.sh
 run npm install -g @playwright/cli@latest
