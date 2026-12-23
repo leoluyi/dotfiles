@@ -37,7 +37,6 @@ command -v microk8s >/dev/null \
 
 # minikube.
 command -v minikube >/dev/null \
-  && alias kubectl="minikube kubectl --" \
   && alias minikube-push-docker='eval $(minikube docker-env 2>/dev/null)' \
   && alias minikube-push-podman='eval $(minikube podman-env 2>/dev/null)'
 

@@ -5,7 +5,8 @@ alias sudo='sudo '
 alias watch='watch -n1 '
 
 # ls / eza
-if command -v eza >/dev/null; then
+# Terminal only: without a path, eza waits on a non-tty stdin, which hangs AI agent shells.
+if [ -t 0 ] && command -v eza >/dev/null; then
   alias ls='eza --group-directories-first --icons=auto'
   alias ll='eza -la --git --group-directories-first --time-style=long-iso --icons=auto'
   alias la='eza -a --git --group-directories-first --icons=auto'
