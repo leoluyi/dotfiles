@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-template="${script_dir}/../common_dotfiles/.claude/settings.template.json"
+template="${script_dir}/../../common_dotfiles/.claude/settings.template.json"
 claude_dir="${HOME}/.claude"
 target="${claude_dir}/settings.json"
 

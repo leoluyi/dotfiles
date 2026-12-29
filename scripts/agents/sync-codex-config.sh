@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 tracked_config="$repo_dir/common_dotfiles/.codex/config.toml"
 codex_dir="$HOME/.codex"
 user_config="$codex_dir/config.toml"

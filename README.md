@@ -35,19 +35,23 @@ set -- -f; bash bootstrap_macos.sh
 ```bash
 ./install_apps_macos.sh   # macOS (Homebrew + casks + MAS)
 ./install_apps_ubuntu.sh  # Ubuntu
-./scripts/install-firecrawl.sh # Firecrawl CLI and agent skills
 ```
 
 ### Install agent plugins and skills
 
-Install the CLI you use first, then run its plugin script.
-Each plugin script works without the other CLI.
-Both need Node.js (`npx`), and the Claude Code script also needs `jq`; `install_apps_centos.sh` installs neither.
+Agent scripts live under `scripts/agents/`.
+Install the CLIs you use first, then run `install-all.sh`; it skips any CLI that is not installed.
+Each script also runs on its own, and stops before changing anything if a required command is missing.
+`install_apps_centos.sh` installs neither Node.js (`npm`, `npx`) nor `jq`.
 
 ```bash
-./scripts/install-claude-plugins.sh # Claude Code only
-./scripts/install-codex-plugins.sh  # Codex only
-./scripts/install-agent-skills.sh   # shared skills, for either CLI (needs npm and jq)
+./scripts/agents/install-all.sh                 # everything below except Firecrawl
+./scripts/agents/install-agent-skills.sh        # shared skills, for any CLI (npm, npx)
+./scripts/agents/install-claude-plugins.sh      # Claude Code (claude, npx, jq)
+./scripts/agents/install-codex-plugins.sh       # Codex (codex, npx)
+./scripts/agents/install-antigravity-plugins.sh # Antigravity (agy)
+./scripts/agents/install-pi-plugins.sh          # pi-agent (pi)
+./scripts/agents/install-firecrawl.sh           # Firecrawl CLI and skills (npx, browser login)
 ```
 
 ### macOS setup scripts
@@ -63,7 +67,7 @@ macOS-only setup scripts live under `scripts/macos/` (run from repo root). Cross
 ./scripts/macos/fix-quicklook.sh                  # clear quarantine on legacy .qlgenerator plugins
 ./scripts/macos/setup-espanso-watchdog.sh         # install espanso-watchdog launchd agent
 ./scripts/macos/disable-espanso-app-login-item.sh # remove espanso's duplicate login item
-./scripts/macos/setup-OpenInTerminal-Lite-*.sh    # set OpenInTerminal-Lite default terminal
+./scripts/macos/setup-OpenInTerminal-Lite.sh ghostty # set OpenInTerminal-Lite default app (no argument lists them)
 ```
 
 ### Stow a specific package
@@ -142,7 +146,8 @@ codex
 
 The interactive `cx` and `cx-*` aliases use the merged user config automatically after the shell reloads.
 
-After Codex or agent plugin updates, run `scripts/fix-codex-session-start-hooks.sh` to keep Claude-style SessionStart hooks compatible with Codex's JSON output contract.
+`install-codex-plugins.sh` and `install-agent-skills.sh` patch Codex plugin hooks when they finish.
+After updating plugins any other way, run `scripts/agents/fix-codex-session-start-hooks.sh` to keep Claude-style SessionStart hooks compatible with Codex's JSON output contract.
 
 ## Cheatsheets
 

@@ -6,7 +6,7 @@
 set -uo pipefail
 
 repo="kamranahmedse/claude-statusline"
-dotfiles="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+dotfiles="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 local_file="${dotfiles}/common_dotfiles/.claude/statusline.sh"
 marker="${dotfiles}/common_dotfiles/.claude/statusline.upstream"
 

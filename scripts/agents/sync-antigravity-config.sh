@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 source_dir="$repo_dir/common_dotfiles/.gemini"
 target_dir="$HOME/.gemini"
 backup_dir=''

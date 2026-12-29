@@ -3,17 +3,10 @@
 
 set -uo pipefail
 
-FAILURES=()
-
-run() {
-  echo "+ $*"
-  if "$@"; then
-    return 0
-  fi
-
-  FAILURES+=("$*")
-  return 1
-}
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib.sh
+source "${script_dir}/lib.sh"
+require codex npx
 
 marketplace_configured() {
   local marketplace="$1"
@@ -130,13 +123,7 @@ else
   run codex mcp add playwright -- npx -y @playwright/mcp@latest
 fi
 
-if [[ ${#FAILURES[@]} -gt 0 ]]; then
-  echo ""
-  echo "WARNING: ${#FAILURES[@]} command(s) failed:"
-  for cmd in "${FAILURES[@]}"; do
-    echo "  - $cmd"
-  done
-  exit 1
-fi
+# Claude-style SessionStart hooks do not all emit the single JSON object Codex expects.
+run "${script_dir}/fix-codex-session-start-hooks.sh"
 
-echo "Done! All Codex plugins installed."
+finish "Done! All Codex plugins installed."

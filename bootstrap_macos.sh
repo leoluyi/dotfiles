@@ -181,7 +181,7 @@ _sync_dotfiles_stow() {
 
   home_src_folders=("common_dotfiles" "$os")
 
-  bash "$_SCRIPT_DIR/scripts/sync-antigravity-config.sh" || return 1
+  bash "$_SCRIPT_DIR/scripts/agents/sync-antigravity-config.sh" || return 1
 
   # Stow may have folded ~/.local/bin into a package directory on an older run.
   # Unfold only links owned by this repository so uv installs into the real home bin.
@@ -220,7 +220,7 @@ _sync_dotfiles_stow() {
       >/dev/null
   done
 
-  bash "$_SCRIPT_DIR/scripts/sync-codex-config.sh" -f || return 1
+  bash "$_SCRIPT_DIR/scripts/agents/sync-codex-config.sh" -f || return 1
 
   find "$HOME/.ssh" -type d -exec chmod 700 {} +
   find "$HOME/.ssh" -type f -exec chmod 600 {} +
@@ -235,7 +235,7 @@ _sync_dotfiles_rsync() {
 
   home_src_folders=("common_dotfiles" "$os")
 
-  bash "$_SCRIPT_DIR/scripts/sync-antigravity-config.sh" || return 1
+  bash "$_SCRIPT_DIR/scripts/agents/sync-antigravity-config.sh" || return 1
 
   for folder in "${home_src_folders[@]}"; do
     find "$folder" -maxdepth 1 -mindepth 1 \( -name '.[!.]*' -o -name '.local' -o -name '.config' \) -print0 \
@@ -247,7 +247,7 @@ _sync_dotfiles_rsync() {
         >/dev/null
   done
 
-  bash "$_SCRIPT_DIR/scripts/sync-codex-config.sh" -f || return 1
+  bash "$_SCRIPT_DIR/scripts/agents/sync-codex-config.sh" -f || return 1
 
   # echo "Sync config ..."
   # find ./common_dotfiles/.config -maxdepth 1 -mindepth 1 -print0 | \

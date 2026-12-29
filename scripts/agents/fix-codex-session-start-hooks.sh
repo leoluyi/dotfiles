@@ -2,10 +2,13 @@
 
 set -euo pipefail
 
-if ! command -v jq >/dev/null 2>&1; then
-  echo "jq is required to patch Codex plugin hooks" >&2
-  exit 1
-fi
+# jq is needed only when a hooks.json below exists.
+need_jq() {
+  command -v jq >/dev/null 2>&1 || {
+    echo "jq is required to patch Codex plugin hooks" >&2
+    exit 1
+  }
+}
 
 patch_json_file() {
   local file="$1"
@@ -31,6 +34,7 @@ security_hooks=(
 
 for file in "${security_hooks[@]}"; do
   [ -f "$file" ] || continue
+  need_jq
   if jq -e '.hooks.SessionStart' "$file" >/dev/null 2>&1; then
     patch_json_file "$file" 'del(.hooks.SessionStart)'
   fi
@@ -46,6 +50,7 @@ caveman_command="printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"Se
 
 for file in "${caveman_hooks[@]}"; do
   [ -f "$file" ] || continue
+  need_jq
   if jq -e '.hooks.SessionStart' "$file" >/dev/null 2>&1; then
     patch_json_file "$file" --arg command "$caveman_command" \
       '(.hooks.SessionStart[]?.hooks[]? | select(.type == "command")).command = $command'
@@ -60,7 +65,7 @@ ponytail_runtime_hooks=(
 
 for file in "${ponytail_runtime_hooks[@]}"; do
   [ -f "$file" ] || continue
-  if ! rg -q 'codex: normalize hook context to ASCII' "$file"; then
+  if ! grep -q 'codex: normalize hook context to ASCII' "$file"; then
     perl -0pi -e 's#(function writeHookOutput[^\n]*\n)#$1  // codex: normalize hook context to ASCII for terminal compatibility.\n  context = String(context)\n    .replace(/[—–]/g, "-")\n    .replace(/[“”]/g, "\\\"")\n    .replace(/…/g, "...")\n    .replace(/→/g, "->")\n    .replace(/[^\\x00-\\x7F]/g, "");\n#' "$file"
     echo "+ patched $file"
   fi

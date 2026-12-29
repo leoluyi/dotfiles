@@ -4,17 +4,9 @@
 set -uo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-
-declare -p FAILURES &>/dev/null || FAILURES=()
-
-if ! declare -f run &>/dev/null; then
-  run() {
-    echo "+ $*"
-    if ! "$@"; then
-      FAILURES+=("$*")
-    fi
-  }
-fi
+# shellcheck source=lib.sh
+source "${script_dir}/lib.sh"
+require claude npx jq
 
 echo "Installing Claude Code plugins..."
 
@@ -66,11 +58,7 @@ done
 # After install/update: a fresh superpowers version ships its SessionStart hook again
 for hj in ~/.claude/plugins/cache/claude-plugins-official/superpowers/*/hooks/hooks.json; do
   [ -f "$hj" ] || continue
-  if command -v jq >/dev/null 2>&1; then
-    tmp="$(mktemp)" && jq 'del(.hooks.SessionStart)' "$hj" >"$tmp" && mv "$tmp" "$hj"
-  else
-    printf '{\n  "hooks": {}\n}\n' >"$hj"
-  fi
+  tmp="$(mktemp)" && jq 'del(.hooks.SessionStart)' "$hj" >"$tmp" && mv "$tmp" "$hj"
   echo "+ neutralized superpowers SessionStart hook: $hj"
 done
 
@@ -86,14 +74,4 @@ fi
 run "${script_dir}/install-claude-settings.sh"
 run "${script_dir}/sync-claude-statusline.sh"
 
-if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
-  if [[ ${#FAILURES[@]} -gt 0 ]]; then
-    echo ""
-    echo "WARNING: ${#FAILURES[@]} command(s) failed:"
-    for cmd in "${FAILURES[@]}"; do
-      echo "  - $cmd"
-    done
-    exit 1
-  fi
-  echo "Done! All plugins installed."
-fi
+finish "Done! All plugins installed."
