@@ -10,12 +10,19 @@ source "${script_dir}/lib.sh"
 
 run "${script_dir}/install-agent-skills.sh"
 
-for entry in claude:claude codex:codex agy:antigravity pi:pi; do
-  if command -v "${entry%%:*}" >/dev/null 2>&1; then
-    run "${script_dir}/install-${entry#*:}-plugins.sh"
+# Run a plugin installer only if its CLI is installed.
+install_plugins_if_present() {
+  local cli="$1" installer="$2"
+  if command -v "$cli" >/dev/null 2>&1; then
+    run "${script_dir}/${installer}"
   else
-    echo "Skipping ${entry#*:} plugins: ${entry%%:*} is not installed"
+    echo "Skipping ${installer}: ${cli} is not installed"
   fi
-done
+}
+
+install_plugins_if_present claude install-claude-plugins.sh
+install_plugins_if_present codex  install-codex-plugins.sh
+install_plugins_if_present agy    install-antigravity-plugins.sh
+install_plugins_if_present pi     install-pi-plugins.sh
 
 finish "Done! Agent setup complete."
