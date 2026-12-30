@@ -5,7 +5,7 @@
 # Why: espanso is set to auto-start at login by TWO independent mechanisms:
 #   1. the launchd agent ~/Library/LaunchAgents/com.federicoterzi.espanso.plist
 #      (RunAtLoad=true) -- the canonical `espanso service register` path that
-#      this repo manages and that setup-espanso-watchdog.sh relies on.
+#      this repo manages and that install-espanso-watchdog.sh relies on.
 #   2. an app Login Item that Espanso.app registers for itself ("Open at Login",
 #      visible in System Settings > General > Login Items & Extensions).
 #

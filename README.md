@@ -59,15 +59,15 @@ Each script also runs on its own, and stops before changing anything if a requir
 macOS-only setup scripts live under `scripts/macos/` (run from repo root). Cross-platform installers stay at `scripts/` root.
 
 ```bash
-./scripts/macos/setup-macos-preferences.sh        # system defaults (Finder, Dock, etc.)
-./scripts/macos/setup-macos-keyboard-shortcuts.sh # import symbolic hotkeys
-./scripts/macos/setup-macos-menubar-spacing.sh    # menu bar item spacing
-./scripts/macos/setup-macos-bash.sh               # install bash 5.x via Homebrew
-./scripts/macos/setup-quicklook-markdown.sh       # make Markdown Preview the Quick Look .md engine
-./scripts/macos/fix-quicklook.sh                  # clear quarantine on legacy .qlgenerator plugins
-./scripts/macos/setup-espanso-watchdog.sh         # install espanso-watchdog launchd agent
-./scripts/macos/disable-espanso-app-login-item.sh # remove espanso's duplicate login item
-./scripts/macos/setup-OpenInTerminal-Lite.sh ghostty # set OpenInTerminal-Lite default app (no argument lists them)
+./scripts/macos/setup-preferences.sh                # system defaults (Finder, Dock, etc.)
+./scripts/macos/setup-keyboard-shortcuts.sh         # import symbolic hotkeys
+./scripts/macos/setup-menubar-spacing.sh            # menu bar item spacing
+./scripts/macos/install-bash.sh                     # install bash 5.x via Homebrew
+./scripts/macos/setup-quicklook-markdown.sh         # make Markdown Preview the Quick Look .md engine
+./scripts/macos/fix-quicklook-quarantine.sh         # clear quarantine on legacy .qlgenerator plugins
+./scripts/macos/install-espanso-watchdog.sh         # install espanso-watchdog launchd agent
+./scripts/macos/disable-espanso-app-login-item.sh   # remove espanso's duplicate login item
+./scripts/macos/setup-openinterminal-lite.sh ghostty # set OpenInTerminal-Lite default app (no argument lists them)
 ```
 
 ### Stow a specific package

@@ -71,7 +71,7 @@ if pw_tmp="$(mktemp -d)" && pushd "$pw_tmp" >/dev/null; then
 else
   FAILURES+=("npx -y @playwright/cli@latest install --skills --global (no temp dir)")
 fi
-run "${script_dir}/install-claude-settings.sh"
-run "${script_dir}/sync-claude-statusline.sh"
+run "${script_dir}/sync-claude-config.sh"
+run "${script_dir}/update-claude-statusline.sh"
 
 finish "Done! All plugins installed."

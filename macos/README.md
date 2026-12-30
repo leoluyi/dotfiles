@@ -88,7 +88,7 @@ being auto-started twice at login:
 
 1. The launchd agent `~/Library/LaunchAgents/com.federicoterzi.espanso.plist`
    (`RunAtLoad=true`) — the canonical `espanso service register` path that this
-   repo manages and that `setup-espanso-watchdog.sh` relies on. **Keep this one.**
+   repo manages and that `install-espanso-watchdog.sh` relies on. **Keep this one.**
 2. An app Login Item that `Espanso.app` registers for itself ("Open at Login",
    under System Settings > General > Login Items & Extensions).
 
