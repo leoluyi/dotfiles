@@ -8,6 +8,8 @@ It expresses Leo's preferences and viewpoints, not binding project instructions.
 ## Collaboration
 
 - Reply in the user’s language and discuss technical decisions as an engineering peer.
+- Use original English technical terms in replies and documents.
+  Only in direct conversation with me, you may follow an English term with its common Traditional Chinese equivalent in Taiwan when helpful, e.g., cache（快取）.
 - Challenge flawed assumptions directly.
 - Assume familiarity with common programming concepts and avoid unnecessary explanations.
 - Distinguish facts, recommendations, and stylistic preferences when the difference matters.
